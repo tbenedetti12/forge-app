@@ -315,12 +315,12 @@ select.input-field{appearance:none;background-image:url("data:image/svg+xml,%3Cs
 
 /* ---- STORAGE ---- */
 const S={
-  get(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}},
-  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  get(k){try{const v=localStorage.getItem(k);if(v===null||v===undefined)return null;return JSON.parse(v)}catch(e){console.warn('FORGE storage read error:',k,e);return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){console.warn('FORGE storage write error:',k,e);return false}}
 };
 const PS={
-  get(k){return S.get(`f_${state.profile.id}_${k}`)},
-  set(k,v){S.set(`f_${state.profile.id}_${k}`,v)}
+  get(k){if(!state.profile||!state.profile.id)return null;return S.get(`f_${state.profile.id}_${k}`)},
+  set(k,v){if(!state.profile||!state.profile.id)return;S.set(`f_${state.profile.id}_${k}`,v)}
 };
 
 /* ---- MUSCLES ---- */
@@ -979,6 +979,16 @@ function renderHome(){
     </div>`;
   }
 
+  // Quick program picker
+  html+=`<div class="card"><div class="eyebrow">Ou choisis un autre programme</div>
+    <div style="display:grid;gap:8px;max-height:200px;overflow-y:auto;">
+    ${PROGRAMS.filter(pr=>pr.sexe==='tous'||pr.sexe===p.sexe).map(pr=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;" onclick="startSession('${pr.id}')">
+        <div><span style="font-size:13px;font-weight:500;">${pr.nom}</span><span style="font-size:11px;color:var(--muted);margin-left:8px;">${pr.duree}</span></div>
+        <span style="color:var(--accent);font-size:12px;">Go &rarr;</span>
+      </div>`).join('')}
+    </div></div>`;
+
   // Supplements quick view
   html+=`<div class="card"><div class="eyebrow blue">Compléments du jour</div>`;
   for(const[timing,items]of Object.entries(SUPPS)){
@@ -1065,9 +1075,12 @@ function renderTraining(){
   }).forEach(pr=>{
     const div=document.createElement('div');
     div.className='prog-card';
-    div.innerHTML=`<h3>${pr.nom}</h3><p>${pr.desc}</p>
+    div.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start;">
+      <div style="flex:1;"><h3>${pr.nom}</h3><p>${pr.desc}</p>
       <div class="meta-row"><span class="badge">${pr.duree}</span><span class="badge ${NIV_COLORS[pr.niv]}">${NIV_LABELS[pr.niv]}</span>
-      <span class="badge">${pr.isCardio?'Cardio':pr.sets.length+' exos'}</span></div>`;
+      <span class="badge">${pr.isCardio?'Cardio':pr.sets.length+' exos'}</span></div></div>
+      <button class="btn btn-primary btn-sm" style="width:auto;flex:0 0 auto;margin-left:10px;" onclick="event.stopPropagation();startSession('${pr.id}')">Go</button>
+    </div>`;
     div.onclick=()=>showProgramDetail(pr.id);
     pl.appendChild(div);
   });
@@ -1444,6 +1457,27 @@ function renderProfile(){
       <div class="stat-box"><div class="num" style="color:var(--blue)">${macros.cal}</div><div class="lbl">kcal cible</div></div>
     </div>
 
+    <div class="section-title">Tes données calculées</div>
+    <div class="card">
+      <div class="eyebrow gold">Basé sur ton profil</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border-radius:var(--r2);overflow:hidden;margin-bottom:12px;">
+        <div style="background:var(--p2);padding:12px;text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">Métabolisme basal</div><div class="mono" style="font-size:18px;color:var(--accent);margin-top:4px;">${Math.round(calcBMR(p))}</div><div style="font-size:10px;color:var(--dim);">kcal/jour</div></div>
+        <div style="background:var(--p2);padding:12px;text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">Dépense totale</div><div class="mono" style="font-size:18px;color:var(--blue);margin-top:4px;">${calcTDEE(p)}</div><div style="font-size:10px;color:var(--dim);">kcal/jour (TDEE)</div></div>
+        <div style="background:var(--p2);padding:12px;text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">Cible calorique</div><div class="mono" style="font-size:18px;color:var(--green);margin-top:4px;">${macros.cal}</div><div style="font-size:10px;color:var(--dim);">${p.objectif==='prise_muscle'?'surplus +250':'déficit -'+(calcTDEE(p)-macros.cal)}</div></div>
+        <div style="background:var(--p2);padding:12px;text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">FC Max</div><div class="mono" style="font-size:18px;color:var(--red);margin-top:4px;">${calcFCMax(p)}</div><div style="font-size:10px;color:var(--dim);">bpm (220 - âge)</div></div>
+        <div style="background:var(--p2);padding:12px;text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">Zone cardio</div><div class="mono" style="font-size:18px;color:var(--blue);margin-top:4px;">${Math.round(calcFCMax(p)*.6)}-${Math.round(calcFCMax(p)*.7)}</div><div style="font-size:10px;color:var(--dim);">bpm (60-70%)</div></div>
+        <div style="background:var(--p2);padding:12px;text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">Zone HIIT</div><div class="mono" style="font-size:18px;color:var(--gold);margin-top:4px;">${Math.round(calcFCMax(p)*.85)}-${Math.round(calcFCMax(p)*.95)}</div><div style="font-size:10px;color:var(--dim);">bpm (85-95%)</div></div>
+        <div style="background:var(--p2);padding:12px;text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">Hydratation</div><div class="mono" style="font-size:18px;color:var(--blue);margin-top:4px;">${calcWater(p)}</div><div style="font-size:10px;color:var(--dim);">litres/jour</div></div>
+        <div style="background:var(--p2);padding:12px;text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">IMC</div><div class="mono" style="font-size:18px;margin-top:4px;color:${(()=>{const imc=p.poids/((p.taille/100)**2);return imc<18.5||imc>=30?'var(--red)':imc>=25?'var(--gold)':'var(--green)'})()}">${(p.poids/((p.taille/100)**2)).toFixed(1)}</div><div style="font-size:10px;color:var(--dim);">${(()=>{const imc=p.poids/((p.taille/100)**2);return imc<18.5?'Insuffisant':imc<25?'Normal':imc<30?'Surpoids':'Obèse'})()}</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+        <div style="text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Protéines</div><div class="mono" style="font-size:16px;color:var(--accent);">${macros.prot}g</div><div style="font-size:9px;color:var(--dim);">${Math.round(macros.prot*4/macros.cal*100)}% · 2g/kg</div></div>
+        <div style="text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Glucides</div><div class="mono" style="font-size:16px;color:var(--blue);">${macros.glu}g</div><div style="font-size:9px;color:var(--dim);">${Math.round(macros.glu*4/macros.cal*100)}%</div></div>
+        <div style="text-align:center;"><div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Lipides</div><div class="mono" style="font-size:16px;color:var(--gold);">${macros.lip}g</div><div style="font-size:9px;color:var(--dim);">${Math.round(macros.lip*9/macros.cal*100)}%</div></div>
+      </div>
+      ${p.tourTaille?`<hr class="divider"><div style="display:flex;justify-content:space-between;align-items:center;"><div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Tour de taille</div><div class="mono" style="font-size:18px;">${p.tourTaille} cm</div></div><div style="text-align:right;font-size:11px;color:var(--muted);">Cible santé ${p.sexe==='homme'?'< 94 cm':'< 80 cm'}<br>${p.tourTaille>(p.sexe==='homme'?94:80)?'<span style="color:var(--red);">Au-dessus du seuil</span>':'<span style="color:var(--green);">Dans la norme</span>'}</div></div>`:''}
+    </div>
+
     <div class="section-title">Suivi corporel</div>
     <div class="card">
       <div class="eyebrow">Enregistrer aujourd'hui</div>
@@ -1586,8 +1620,10 @@ function renderAll(){
 }
 
 function init(){
-  if(!loadProfile()){showOnboarding();return}
-  renderAll();
+  try{
+    if(!loadProfile()){showOnboarding();return}
+    renderAll();
+  }catch(e){console.error('FORGE init error:',e);showOnboarding()}
 }
 
 // PWA Service Worker
@@ -1595,7 +1631,7 @@ if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 
-init();
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init)}else{init()}
 </script>
 </body>
 </html>
