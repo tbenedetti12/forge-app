@@ -1,4 +1,4 @@
-const CACHE = 'forge-v6';
+const CACHE = 'forge-v7';
 
 self.addEventListener('install', () => self.skipWaiting());
 
