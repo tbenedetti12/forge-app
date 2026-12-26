@@ -314,9 +314,11 @@ select.input-field{appearance:none;background-image:url("data:image/svg+xml,%3Cs
    ================================================================ */
 
 /* ---- STORAGE ---- */
+let storageOK=true;
+try{localStorage.setItem('_ft','1');if(localStorage.getItem('_ft')!=='1')throw 0;localStorage.removeItem('_ft')}catch(e){storageOK=false}
 const S={
-  get(k){try{const v=localStorage.getItem(k);if(v===null||v===undefined)return null;return JSON.parse(v)}catch(e){console.warn('FORGE storage read error:',k,e);return null}},
-  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){console.warn('FORGE storage write error:',k,e);return false}}
+  get(k){try{const v=localStorage.getItem(k);if(v===null||v===undefined)return null;return JSON.parse(v)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 };
 const PS={
   get(k){if(!state.profile||!state.profile.id)return null;return S.get(`f_${state.profile.id}_${k}`)},
@@ -897,15 +899,19 @@ function renderOnboardStep(n){
   o.innerHTML=steps[n]||'';
 }
 function finishOnboarding(){
+  if(!storageOK){alert("Ton navigateur bloque le stockage local. Désactive la navigation privée ou autorise les cookies pour ce site.");return}
   const d=onboardData;
   const id=d.nom.toLowerCase().replace(/[^a-z0-9]/g,'')+'-'+Date.now().toString(36).slice(-4);
   const profile={id,nom:d.nom,sexe:d.sexe,poids:d.poids,taille:d.taille,age:d.age,
     tourTaille:d.tourTaille,activite:d.activite,objectif:d.objectif,focus:d.focus};
   const list=S.get("forge_profiles")||[];
   list.push({id,nom:d.nom});
-  S.set("forge_profiles",list);
-  S.set(`forge_p_${id}`,profile);
-  S.set("forge_active",id);
+  const ok1=S.set("forge_profiles",list);
+  const ok2=S.set("forge_p_"+id,profile);
+  const ok3=S.set("forge_active",id);
+  if(!ok1||!ok2||!ok3){alert("Erreur : impossible de sauvegarder. Vérifie que tu n'es pas en navigation privée.");return}
+  const check=S.get("forge_profiles");
+  if(!check||!check.length){alert("Erreur : les données ne persistent pas. Essaie en mode normal (pas navigation privée).");return}
   state.profile=profile;
   state.history={};state.weightLog={};state.suppLog={};state.bodyLog={};state.hydration={};
   if(d.tourTaille){state.bodyLog[today()]={poids:d.poids,tourTaille:d.tourTaille};saveAll()}
@@ -1621,6 +1627,10 @@ function renderAll(){
 
 function init(){
   try{
+    if(!storageOK){
+      document.getElementById('tab-home').innerHTML='<div class="card card-accent" style="margin-top:20px;"><div class="eyebrow red">Stockage bloqué</div><p style="font-size:14px;line-height:1.6;">Ton navigateur bloque le stockage local (localStorage). FORGE a besoin de stocker tes données sur ton appareil.</p><p style="font-size:13px;color:var(--muted);margin-top:10px;"><b>Solutions :</b><br>1. Quitte la navigation privée / mode incognito<br>2. Ou autorise les cookies pour ce site<br>3. Ou ouvre le lien directement dans Chrome / Safari (pas depuis une app tierce)</p></div>';
+      return;
+    }
     if(!loadProfile()){showOnboarding();return}
     renderAll();
   }catch(e){console.error('FORGE init error:',e);showOnboarding()}
