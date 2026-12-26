@@ -1,0 +1,18 @@
+{
+  "name": "FORGE — Transformation Physique",
+  "short_name": "FORGE",
+  "description": "Programme complet : musculation, nutrition, compléments, perte de gras",
+  "start_url": "/forge-app/",
+  "scope": "/forge-app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230f1115'/><text x='50' y='68' font-size='52' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23ff6b35'>F</text></svg>",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
